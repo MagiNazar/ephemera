@@ -90,6 +90,34 @@ class WindowTests(unittest.TestCase):
         self.wait()
         self.assertIn('Complete', self.w.log.get('1.0', 'end'))
 
+    def map_for_events(self):
+        # Tk ignores pointer and focus events on withdrawn widgets.
+        self.root.attributes('-alpha', 0)
+        self.root.overrideredirect(True)
+        self.root.deiconify()
+        self.root.update()
+
+    def test_hover_hint_and_dismissal(self):
+        self.map_for_events()
+        self.w.home_toggle.event_generate('<Enter>')
+        self.assertIsNotNone(self.w.tip_timer)
+        self.root.after(520, self.root.quit)
+        self.root.mainloop()
+        self.assertEqual(self.w.home_tip.winfo_manager(), 'place')
+        self.assertTrue(self.w.home_tip.winfo_ismapped())
+        self.assertGreaterEqual(self.w.home_tip.winfo_x(), 0)
+        self.assertIsNone(self.w.folder)
+        self.w.home_toggle.event_generate('<Leave>')
+        self.assertFalse(self.w.home_tip.winfo_manager())
+
+    def test_keyboard_hint_cancels_on_focus_loss(self):
+        self.map_for_events()
+        self.w.home_toggle.event_generate('<FocusIn>')
+        self.assertIsNotNone(self.w.tip_timer)
+        self.w.home_toggle.event_generate('<FocusOut>')
+        self.assertIsNone(self.w.tip_timer)
+        self.assertFalse(self.w.home_tip.winfo_manager())
+
     def test_picker_starts_at_home_without_selecting_it(self):
         with patch.object(app['filedialog'], 'askdirectory', return_value='') as dialog:
             self.w.choose()

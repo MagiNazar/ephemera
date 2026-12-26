@@ -110,6 +110,18 @@ class Window:
             variable=self.start_home, bg=PANEL, fg=TEXT, selectcolor=FIELD,
             activebackground=PANEL, activeforeground=CYAN, font=('Segoe UI', 10))
         self.home_toggle.pack(side='right', padx=(6, 12))
+        self.tip_timer = None
+        self.home_tip = tk.Label(root, text=(
+            'Start in your Windows home folder.\n'
+            'Uncheck to let Windows reopen a recent folder.\n'
+            'Opening the picker doesn’t select a workspace.'),
+            justify='left', font=('Segoe UI', 10), bg=FIELD, fg=TEXT,
+            padx=12, pady=9, highlightthickness=1, highlightbackground=CYAN)
+        for event in ('<Enter>', '<FocusIn>'):
+            self.home_toggle.bind(event, self.schedule_tip)
+        for event in ('<Leave>', '<FocusOut>', '<ButtonPress>', '<KeyPress>'):
+            self.home_toggle.bind(event, self.hide_tip)
+        root.bind('<Unmap>', self.hide_tip, add='+')
         # Give controls priority over long paths at the minimum window width.
         self.path.pack_configure(after=self.home_toggle)
         footer = self.row(root, BG, 21, 9, 'bottom')
@@ -209,7 +221,28 @@ class Window:
         self.notice.config(text=mode+'    ·    No saved thread    ·    Online requests and tool logs may persist',
                            fg='#ffcf93' if self.edit.get() else SOFT)
 
+    def schedule_tip(self, event=None):
+        self.hide_tip()
+        self.tip_timer = self.root.after(450, self.show_tip)
+
+    def show_tip(self):
+        self.tip_timer = None
+        widget = self.home_toggle
+        right_edge = widget.winfo_rootx() - self.root.winfo_rootx() + widget.winfo_width()
+        self.home_tip.config(wraplength=max(200, right_edge - 46))
+        self.home_tip.place(in_=widget, relx=1, rely=1, y=6, anchor='ne')
+        self.home_tip.lift()
+
+    def hide_tip(self, event=None):
+        if event is not None and event.type == tk.EventType.Unmap and event.widget != self.root:
+            return
+        if self.tip_timer is not None:
+            self.root.after_cancel(self.tip_timer)
+            self.tip_timer = None
+        self.home_tip.place_forget()
+
     def choose(self):
+        self.hide_tip()
         options = dict(parent=self.root, mustexist=True)
         if self.start_home.get():
             options['initialdir'] = str(Path.home())
@@ -416,6 +449,7 @@ class Window:
             self.tmp = None
 
     def reset(self):
+        self.hide_tip()
         if (self.session or self.box.get('1.0','end-1c').strip()) and not messagebox.askokcancel(
                 'New session', 'End the current session and clear the chat and draft? File changes will remain.'):
             return
@@ -447,6 +481,7 @@ class Window:
             self.discover()
 
     def close(self):
+        self.hide_tip()
         self.release()
         self.root.after_cancel(self.timer)
         self.root.destroy()
