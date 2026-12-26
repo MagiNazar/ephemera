@@ -62,6 +62,64 @@ class WindowTests(unittest.TestCase):
             time.sleep(.01)
         self.assertFalse(self.w.busy)
 
+    def start_motion(self):
+        self.w.motion.enabled.set(True)
+        self.root.deiconify()
+        self.root.update()
+        self.w.motion.restart()
+        self.assertIsNotNone(self.w.motion.timer)
+
+    def test_welcome_loop_and_opt_out(self):
+        self.start_motion()
+        motion = self.w.motion
+        self.root.geometry('820x620')
+        self.root.update()
+        self.assertGreaterEqual(self.w.welcome.winfo_y(), 0)
+        motion.pause()
+        motion.index = 63
+        motion.tick()
+        self.assertEqual(motion.index, 24)
+        self.w.animate.invoke()
+        self.assertIsNone(motion.timer)
+        self.assertEqual(str(motion.label['image']), str(self.w.hero))
+        self.w.reset()
+        self.assertIsNone(motion.timer)
+
+    def test_submit_during_intro(self):
+        self.start_motion()
+        self.submit('early')
+        self.wait()
+        self.assertFalse(self.w.welcome.winfo_ismapped())
+        self.assertIsNone(self.w.motion.timer)
+        self.assertIn('Complete', self.w.log.get('1.0', 'end'))
+
+    def test_dissolve_and_restart(self):
+        self.start_motion()
+        motion = self.w.motion
+        motion.index = 30
+        self.w.note('You', 'hello')
+        self.assertEqual(motion.index, 65)
+        self.w.reset()
+        self.root.update()
+        self.assertTrue(self.w.intro.winfo_ismapped())
+        self.assertLess(motion.index, 24)
+        motion.index = 30
+        self.w.note('You', 'again')
+        for _ in range(8):
+            motion.pause()
+            motion.tick()
+        self.root.update()
+        self.assertFalse(self.w.welcome.winfo_ismapped())
+        self.assertIsNone(motion.timer)
+
+    def test_missing_sheet_uses_static_quill(self):
+        with patch.dict(Window.submit.__globals__, HOME=Path('missing-artwork')):
+            self.w.motion.enabled.set(True)
+            self.root.deiconify()
+            self.root.update()
+            self.assertFalse(self.w.motion.enabled.get())
+            self.assertIsNone(self.w.motion.timer)
+
     def test_followup_and_reset(self):
         for prompt in ('one', 'two'):
             self.submit(prompt)

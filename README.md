@@ -18,6 +18,12 @@ python -I .\Ephemera.pyw
 
 No pip packages are required. **Shortcut** creates a desktop shortcut pointing at this folder. An older launcher or shortcut stays separate.
 
+## Welcome screen
+
+The quill forms when you open Ephemera or start a new session. You can type and send immediately. Clear **Animate quill** on the welcome screen for a still image. The choice lasts until you close the app. At launch, Ephemera follows the Windows animation preference.
+
+The animation runs locally using Tk and `assets/welcome.png`. If the sheet is unavailable, the welcome screen uses the Windows icon.
+
 ## First session
 
 - Leave the project blank for a disposable working directory, or choose a trusted folder. Read-only is the default. Select **Allow edits** only if persistent file changes are acceptable.
