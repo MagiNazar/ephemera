@@ -17,6 +17,80 @@ BG, PANEL, FIELD = '#000323', '#101831', '#172343'
 TEXT, SOFT, CYAN, LILAC = '#edf4ff', '#aec0dd', '#4ce6ff', '#b1a0ff'
 DEFAULT = 'Automatic'
 
+def motion_enabled():
+    """Start with the Windows client-area animation preference."""
+    import ctypes
+    enabled = ctypes.c_int()
+    return bool(ctypes.windll.user32.SystemParametersInfoW(
+        0x1042, 0, ctypes.byref(enabled), 0) and enabled.value)
+
+
+class QuillMotion:
+    """Play the welcome sheet on Tk's event loop, only while visible."""
+    def __init__(self, parent, still):
+        self.still = still
+        self.label = tk.Label(parent, image=still, bg=BG, bd=0)
+        self.label.pack()
+        self.enabled = tk.BooleanVar(parent, value=motion_enabled())
+        self.sheet = self.timer = None
+        self.frame = tk.PhotoImage(master=parent, width=128, height=128)
+        self.index = 0
+        self.label.bind('<Map>', self.play)
+        self.label.bind('<Unmap>', self.pause)
+
+    def pause(self, event=None):
+        if self.timer is not None:
+            self.label.after_cancel(self.timer)
+            self.timer = None
+
+    def restart(self):
+        self.index = 0
+        self.play()
+
+    def play(self, event=None):
+        self.pause()
+        if not self.enabled.get():
+            self.label.configure(image=self.still)
+            return
+        if not self.label.winfo_ismapped():
+            return
+        if self.sheet is None:
+            try:
+                sheet = tk.PhotoImage(master=self.label, file=str(HOME/'assets/welcome.png'))
+                if (sheet.width(), sheet.height()) != (1024, 1152):
+                    raise ValueError('Unexpected welcome sheet dimensions')
+                self.sheet = sheet
+            except (tk.TclError, ValueError):
+                self.enabled.set(False)
+                self.label.configure(image=self.still)
+                return
+        self.label.configure(image=self.frame)
+        self.tick()
+
+    def dissolve(self, done):
+        if not self.enabled.get() or self.sheet is None or self.index < 18:
+            done()
+            return
+        self.pause()
+        self.index = 64
+        self.done = done
+        self.tick()
+
+    def tick(self):
+        self.timer = None
+        if self.index == 72:
+            self.done()
+            return
+        # Eight columns. Frames 0–23 form the quill, 24–63 loop, 64–71 dissolve.
+        row, col = divmod(self.index, 8)
+        x, y = col * 128, row * 128
+        self.label.tk.call(self.frame, 'copy', self.sheet, '-from', x, y,
+                           x+128, y+128, '-compositingrule', 'set')
+        delay = 42 if self.index >= 64 else 60
+        self.index = 24 if self.index == 63 else self.index + 1
+        self.timer = self.label.after(delay, self.tick)
+
+
 def quill_icons():
     """Use the prefiltered PNG frames in the Windows icon at native pixel size."""
     data = (HOME / 'assets/ephemera.ico').read_bytes()
@@ -157,11 +231,18 @@ class Window:
         self.log.pack(fill='both', expand=True)
         self.resize(0)
         self.welcome = tk.Frame(self.body, bg=BG)
-        self.label(self.welcome, '', image=self.hero).pack()
-        self.label(self.welcome, 'Start a temporary session', 18, TEXT, bold=True).pack(pady=4)
-        self.label(self.welcome, 'Choose a project or ask a question in an empty workspace.', 11).pack()
-        self.label(self.welcome, 'Enter to send    ·    Shift + Enter for a new line', 10, LILAC).pack(pady=9)
-        self.welcome.place(relx=.5, rely=.5, anchor='center')
+        self.motion = QuillMotion(self.welcome, self.hero)
+        self.intro = tk.Frame(self.welcome, bg=BG)
+        self.label(self.intro, 'Start a temporary session', 18, TEXT, bold=True).pack(pady=4)
+        self.label(self.intro, 'Explore an idea. Ask a question. Leave no conversation behind.', 11).pack()
+        hints = tk.Frame(self.intro, bg=BG)
+        hints.pack(pady=6)
+        self.label(hints, 'Enter to send    ·    Shift + Enter for a new line', 10, LILAC).pack(side='left')
+        self.animate = tk.Checkbutton(hints, text='Animate quill', variable=self.motion.enabled,
+            command=self.motion.restart, bg=BG, fg=SOFT, activebackground=BG,
+            activeforeground=CYAN, selectcolor=FIELD, font=('Segoe UI', 10))
+        self.animate.pack(side='left', padx=(14, 0))
+        self.show_welcome()
         self.box.focus_set()
         root.protocol('WM_DELETE_WINDOW', self.close)
         self.timer = root.after(60, self.poll)
@@ -308,8 +389,20 @@ class Window:
                     else:
                         log.insert('end',piece)
 
+    def show_welcome(self):
+        self.welcoming = True
+        self.intro.pack()
+        self.welcome.place(relx=.5, rely=.5, y=0, anchor='center')
+        self.motion.restart()
+
     def note(self, name, text, delta=False):
-        self.welcome.place_forget()
+        if self.welcoming:
+            self.welcoming = False
+            # Keep the quill in place while the prompt goes straight to the server.
+            top = self.welcome.winfo_y()
+            self.intro.pack_forget()
+            self.welcome.place(relx=.5, rely=0, y=top, anchor='n')
+            self.motion.dissolve(self.welcome.place_forget)
         log = self.log
         follow = log.yview()[1] > .97 or name == 'You'
         log.config(state='normal')
@@ -467,7 +560,7 @@ class Window:
         self.copy_tags.clear()
         self.log.config(state='disabled')
         self.box.delete('1.0','end')
-        self.welcome.place(relx=.5,rely=.5,anchor='center')
+        self.show_welcome()
         self.action.config(text='Send  ↑',command=self.submit,bg=CYAN,state='normal')
         self.pick.config(state='normal')
         self.home_toggle.config(state='normal')
@@ -481,6 +574,7 @@ class Window:
             self.discover()
 
     def close(self):
+        self.motion.pause()
         self.hide_tip()
         self.release()
         self.root.after_cancel(self.timer)

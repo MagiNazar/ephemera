@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/quill-animated.svg" width="128" alt="Silver quill dissolving into blue flame"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/MagiNazar/MagiNazar/90d7bf591931cc96d91eaad6e39948abf41ce0a6/assets/ephemera.svg" width="128" alt="Silver quill dissolving into blue flame"></p>
 
 # Ephemera
 
@@ -17,6 +17,12 @@ python -I .\Ephemera.pyw
 ```
 
 No pip packages are required. **Shortcut** creates a desktop shortcut pointing at this folder. An older launcher or shortcut stays separate.
+
+## Welcome screen
+
+The quill forms when you open Ephemera or start a new session. You can type and send immediately. Clear **Animate quill** on the welcome screen for a still image. The choice lasts until you close the app. At launch, Ephemera follows the Windows animation preference.
+
+The animation runs locally using Tk and `assets/welcome.png`. If the sheet is unavailable, the welcome screen uses the Windows icon.
 
 ## First session
 
