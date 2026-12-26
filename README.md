@@ -74,3 +74,7 @@ What I appreciate about ChatGPT’s Temporary Chat is the freedom to ask questio
 I shaped Ephemera’s features and visual direction, proposed the burning quill, and tested the client on Windows. Those tests caught an edit-mode failure that the first automated tests missed.
 
 I developed Ephemera with help from ChatGPT (Zen) and OpenAI Codex. They helped research the app-server protocol, write the Python client and tests, debug Windows sandbox behavior, and document the project. I used ChatGPT’s image generation to create the quill artwork.
+
+## Related projects
+
+[Lumi Launcher](https://github.com/MagiNazar/lumi-launcher) brings a little silver wolf pup to your Android screen. Tap Lumi to open ChatGPT.
