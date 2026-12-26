@@ -1,4 +1,5 @@
 """Ephemera | local Windows interface for temporary Codex sessions."""
+import struct
 import sys
 import re
 import queue
@@ -12,9 +13,21 @@ HOME = Path(__file__).resolve().parent
 sys.path.insert(0, str(HOME))
 from session import Session, shell
 
-BG, PANEL, FIELD = '#070b1e', '#101831', '#172343'
+BG, PANEL, FIELD = '#000323', '#101831', '#172343'
 TEXT, SOFT, CYAN, LILAC = '#edf4ff', '#aec0dd', '#4ce6ff', '#b1a0ff'
 DEFAULT = 'Automatic'
+
+def quill_icons():
+    """Use the prefiltered PNG frames in the Windows icon at native pixel size."""
+    data = (HOME / 'assets/ephemera.ico').read_bytes()
+    count = struct.unpack_from('<H', data, 4)[0]
+    frames = {}
+    for index in range(count):
+        width, height, length, offset = struct.unpack_from('<BB6xII', data, 6 + 16 * index)
+        if width == height and width in (48, 128):
+            frames[width] = tk.PhotoImage(data=data[offset:offset + length], format='png')
+    return frames[48], frames[128]
+
 
 def shortcut():
     try:
@@ -56,9 +69,7 @@ class Window:
         root.minsize(820, 620)
         root.configure(bg=BG)
         root.iconbitmap(str(HOME/'assets/ephemera.ico'))
-        self.art = tk.PhotoImage(file=str(HOME/'assets/quill.png'))
-        self.logo = self.art.subsample(25)
-        self.hero = self.art.subsample(9)
+        self.logo, self.hero = quill_icons()
         self.generation = 0
         self.probe = None
         self.events = queue.Queue()
@@ -77,8 +88,14 @@ class Window:
         self.label(header, ' Ephemera', 19, TEXT, bold=True).pack(side='left')
         self.button(header, '+  New session', self.reset, FIELD).pack(side='right')
         self.button(header, 'Shortcut', shortcut, BG).pack(side='right', padx=8)
-        self.button(header, 'A+', lambda: self.resize(1), BG).pack(side='right')
-        self.button(header, 'A−', lambda: self.resize(-1), BG).pack(side='right')
+        self.larger = self.button(header, '+', lambda: self.resize(1), FIELD)
+        self.larger.pack(side='right')
+        self.size_label = self.label(header, '', 10, TEXT, width=6)
+        self.size_label.config(anchor='center')
+        self.size_label.pack(side='right', padx=2)
+        self.smaller = self.button(header, '\u2212', lambda: self.resize(-1), FIELD)
+        self.smaller.pack(side='right')
+        self.label(header, 'Chat text', 10).pack(side='right', padx=(0, 8))
         options = self.row(root, PANEL, 18, 10)
         self.pick = self.button(options, 'Choose folder', self.choose, FIELD)
         self.pick.pack(side='left')
@@ -167,6 +184,9 @@ class Window:
 
     def resize(self, step):
         self.size = min(18, max(9, self.size + step))
+        self.size_label.config(text=f'{self.size} pt')
+        self.smaller.config(state='disabled' if self.size == 9 else 'normal')
+        self.larger.config(state='disabled' if self.size == 18 else 'normal')
         self.log.config(font=('Segoe UI', self.size), spacing1=2, spacing3=3)
         for name, family, offset, color in [
             ('You','Segoe UI Semibold',-1,LILAC), ('Assistant','Segoe UI Semibold',-1,CYAN),

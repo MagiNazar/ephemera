@@ -23,7 +23,7 @@ No pip packages are required. **Shortcut** creates a desktop shortcut pointing a
 - Leave the project blank for a disposable working directory, or choose a trusted folder. Read-only is the default. Select **Allow edits** only if persistent file changes are acceptable.
 - Leave the model on **Automatic** to use the server default. Pick a specific model to see its supported reasoning levels. Options can vary by account and installed version.
 - Press **Enter** to send or **Shift+Enter** for a newline. Responses stream as plain text, then display headings, bold text, inline code and fenced blocks with basic syntax highlighting. **Copy code** puts that block on the system clipboard.
-- **Stop** or **Esc** requests interruption of the active turn. **New session** or **Ctrl+N** clears the conversation and draft, resets workspace permissions and retains model preferences. **A−** and **A+** adjust transcript size.
+- **Stop** or **Esc** requests interruption of the active turn. **New session** or **Ctrl+N** clears the conversation and draft, resets workspace permissions and retains model preferences. Use **Chat text** to adjust the conversation font from 9 to 18 pt. The input and welcome text keep their original size.
 - Token counts and remaining usage windows appear when reported by the server. These are separate metrics. An empty indicator means data is unavailable.
 
 ## Privacy and permissions
