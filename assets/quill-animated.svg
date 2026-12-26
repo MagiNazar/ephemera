@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -80 1254 1350" role="img" aria-label="Silver quill with flickering blue flames">
+<defs>
+ <linearGradient id="fire" x1="0" y1="150" x2="0" y2="960" gradientUnits="userSpaceOnUse">
+  <stop stop-color="#00efef"/><stop offset=".1" stop-color="#00faff"/><stop offset=".24" stop-color="#0031ed"/><stop offset=".32" stop-color="#006aff"><animate attributeName="offset" values=".32;.345;.31;.33;.32" dur="2.1s" repeatCount="indefinite"/></stop><stop offset=".43" stop-color="#05f5ff"/><stop offset=".62" stop-color="#9dd5ff"/><stop offset=".8" stop-color="#dae5fa"/><stop offset="1" stop-color="#fbfcff"/>
+ </linearGradient>
+ <linearGradient id="silver" gradientUnits="userSpaceOnUse" x1="338" y1="660" x2="609" y2="886">
+  <stop stop-color="#f6fbff"/><stop offset=".43" stop-color="#7185be"/><stop offset=".72" stop-color="#dce6f7"/><stop offset="1" stop-color="#fff"/>
+ </linearGradient>
+ <linearGradient id="fade" gradientTransform="rotate(90 .5 .5)"><stop stop-color="white" stop-opacity="0"/><stop offset=".42" stop-color="white"/></linearGradient>
+ <mask id="lower"><rect y="375" width="1254" height="840" fill="url(#fade)"/></mask>
+ <linearGradient id="blue" x2="0" y2="1"><stop stop-color="#02ffff"/><stop offset=".45" stop-color="#00e2ff"/><stop offset="1" stop-color="#007aff" stop-opacity="0"/></linearGradient>
+ <linearGradient id="smoke" x2="0" y2="1"><stop stop-color="#3837ee" stop-opacity=".12"/><stop offset="1" stop-color="#525dff"/></linearGradient>
+ <path id="base" d="M571 525 Q580 485 607 449 C369 592 350 760 336 921 L296 1001 Q280 1025 249 1045 Q234 1120 203 1195 Q250 1131 326 1073 Q322 1033 333 1007 Q385 932 514 914 Q615 901 682 808 C642 813 600 798 548 815 Q597 772 677 776 C757 779 798 733 873 602 C825 631 760 615 697 636 Q744 598 832 580 C924 562 973 495 982 425 Q943 496 914 475 Q890 452 938 420 C1082 336 999 111 842 160 C921 150 1006 273 830 358 Q777 386 759 415 C746 348 861 345 815 234 C839 316 674 304 646 419 Q633 501 571 525 Z"/>
+
+</defs>
+<use href="#base" fill="url(#fire)" stroke="#466abe" stroke-width="9" stroke-opacity=".65"/>
+<use href="#base" fill="url(#silver)" mask="url(#lower)"/>
+<path fill="url(#blue)" d="M842 160 C921 150 1006 273 830 358 Q777 386 759 415 L755 450 C804 346 1013 393 935 201 Q899 149 842 160Z"/>
+<path fill="url(#blue)" d="M571 525 C657 486 627 420 678 368 C723 320 835 307 815 234 C871 343 686 329 667 420 Q644 508 571 525Z"><animate attributeName="d" dur="2.8s" repeatCount="indefinite" values="M571 525 C657 486 627 420 678 368 C723 320 835 307 815 234 C871 343 686 329 667 420 Q644 508 571 525Z;M571 525 C657 486 627 420 678 368 C723 320 842 289 796 211 C893 329 686 329 667 420 Q644 508 571 525Z;M571 525 C657 486 627 420 678 368 C723 320 835 307 815 234 C871 343 686 329 667 420 Q644 508 571 525Z"/></path>
+<path fill="#fff" d="M203 1195 L309 1015 Q480 658 832 415 Q494 606 336 921 L296 1001 Q280 1025 249 1045 Q234 1120 203 1195Z"/>
+<path fill="#35467b" d="M212 1180 L309 1015 Q275 1092 212 1180"/>
+<path fill="url(#smoke)" d="M786 238 C655 133 932 137 854 5 C974 139 707 104 786 238Z">
+<animate attributeName="d" dur="2.8s" repeatCount="indefinite" values="M786 238 C655 133 932 137 854 5 C974 139 707 104 786 238Z;M786 238 C692 122 952 122 819 -19 C1015 127 728 93 786 238Z;M786 238 C638 143 895 133 874 21 C941 137 685 110 786 238Z;M786 238 C655 133 932 137 854 5 C974 139 707 104 786 238Z"/>
+</path>
+<g fill="#00dffb" class="spark">
+<path d="M1021 190 Q1014 168 1039 161 Q1040 187 1021 190Z"><animateTransform attributeName="transform" type="translate" values="-6 30;5 -8;-12 -70" dur="2.1s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;1;0" dur="2.1s" repeatCount="indefinite"/></path>
+<path d="M1048 269 Q1043 250 1066 241 Q1068 265 1048 269Z"><animateTransform attributeName="transform" type="translate" values="-10 10;0 -14;14 -65" dur="1.8s" begin="-.9s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;1;0" dur="1.8s" begin="-.9s" repeatCount="indefinite"/></path>
+</g></svg>

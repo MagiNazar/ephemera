@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/quill.svg" width="128" alt="Silver quill dissolving into blue flame"></p>
+<p align="center"><img src="assets/quill-animated.svg" width="128" alt="Silver quill dissolving into blue flame"></p>
 
 # Ephemera
 
