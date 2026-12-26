@@ -2,7 +2,7 @@
 import runpy
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 Session = runpy.run_path(str(Path(__file__).resolve().parents[1] / "session.py"))["Session"]
 
@@ -17,7 +17,7 @@ class SessionTests(unittest.TestCase):
         self.session.cancel = threading.Event()
         self.session.send = Mock()
         self.reply = dict(thread=dict(id="one", ephemeral=True), model="test",
-                          sandbox=dict(type="readOnly"), approvalPolicy="never")
+                          sandbox=dict(type="readOnly"), approvalPolicy="never", cwd="project")
         self.account = {}
         self.session.rpc = Mock(side_effect=lambda method, **kw: {
             "thread/start": self.reply, "account/read": self.account,
@@ -53,6 +53,27 @@ class SessionTests(unittest.TestCase):
         self.reply["sandbox"]["type"] = "workspaceWrite"
         self.session.start()
         self.assertEqual(self.session.rpc.call_args.kwargs["sandbox"], "workspace-write")
+
+    def test_prefer_native_sandbox_for_edit_process_only(self):
+        for edit in (True, False):
+            with self.subTest(edit=edit), patch.dict(Session.__init__.__globals__,
+                    binary=lambda: "codex.exe"), patch("subprocess.Popen") as launch, patch("threading.Thread"):
+                Session("project", edit)
+                args = launch.call_args.args[0]
+                self.assertEqual("features.prefer_mxc=true" in args, edit)
+                self.assertNotIn("danger-full-access", args)
+
+    def test_explicit_read_only_downgrade(self):
+        self.session.edit = True
+        with self.assertRaisesRegex(RuntimeError, "readOnly instead of workspaceWrite"):
+            self.session.start()
+        self.assertFalse(hasattr(self.session, "id"))
+
+    def test_rejects_changed_edit_directory(self):
+        self.session.edit = True
+        self.reply.update(cwd="other", sandbox=dict(type="workspaceWrite"))
+        with self.assertRaisesRegex(RuntimeError, "different working folder"):
+            self.session.start()
 
     def test_signed_out_blocks_prompt(self):
         self.session.start()

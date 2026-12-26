@@ -90,6 +90,33 @@ class WindowTests(unittest.TestCase):
         self.wait()
         self.assertIn('Complete', self.w.log.get('1.0', 'end'))
 
+    def test_picker_starts_at_home_without_selecting_it(self):
+        with patch.object(app['filedialog'], 'askdirectory', return_value='') as dialog:
+            self.w.choose()
+        self.assertEqual(dialog.call_args.kwargs['initialdir'], str(Path.home()))
+        self.assertTrue(dialog.call_args.kwargs['mustexist'])
+        self.assertIsNone(self.w.folder)
+
+    def test_picker_does_not_reuse_project_after_reset(self):
+        project = str(Path.home() / 'example-project')
+        with patch.object(app['filedialog'], 'askdirectory', side_effect=[project, '', '']) as dialog:
+            self.w.choose()
+            self.w.choose()
+            self.assertEqual(self.w.folder, project)
+            self.w.reset()
+            self.w.choose()
+            self.assertIsNone(self.w.folder)
+            for call in dialog.call_args_list:
+                self.assertEqual(call.kwargs['initialdir'], str(Path.home()))
+
+    def test_windows_picker_option_only_controls_starting_location(self):
+        self.w.home_toggle.invoke()
+        with patch.object(app['filedialog'], 'askdirectory', return_value='') as dialog:
+            self.w.choose()
+        self.assertNotIn('initialdir', dialog.call_args.kwargs)
+        self.assertIsNone(self.w.folder)
+        self.assertFalse(self.w.edit.get())
+
     def test_native_quill_sizes(self):
         for image, size in [(self.w.logo, 48), (self.w.hero, 128)]:
             self.assertEqual((image.width(), image.height()), (size, size))

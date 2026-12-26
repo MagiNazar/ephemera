@@ -21,6 +21,7 @@ No pip packages are required. **Shortcut** creates a desktop shortcut pointing a
 ## First session
 
 - Leave the project blank for a disposable working directory, or choose a trusted folder. Read-only is the default. Select **Allow edits** only if persistent file changes are acceptable.
+- **Open picker at home** starts the folder dialog in your Windows user folder. Uncheck it to let Windows choose the starting location. The preference lasts until you close Ephemera and defaults to on at launch. Opening the dialog does not select a workspace or erase Windows folder history.
 - Leave the model on **Automatic** to use the server default. Pick a specific model to see its supported reasoning levels. Options can vary by account and installed version.
 - Press **Enter** to send or **Shift+Enter** for a newline. Responses stream as plain text, then display headings, bold text, inline code and fenced blocks with basic syntax highlighting. **Copy code** puts that block on the system clipboard.
 - **Stop** or **Esc** requests interruption of the active turn. **New session** or **Ctrl+N** clears the conversation and draft, resets workspace permissions and retains model preferences. Use **Chat text** to adjust the conversation font from 9 to 18 pt. The input and welcome text keep their original size.
@@ -31,6 +32,8 @@ No pip packages are required. **Shortcut** creates a desktop shortcut pointing a
 Ephemera starts the user's installed app server locally over standard input and output. On launch it queries available models and account limits. Before sending a prompt it checks that the server confirms an ephemeral thread with no saved path, the selected sandbox type and the expected approval policy. It requests disabled local memory generation, memory use and prompt history.
 
 **Temporary sessions still use online services.** This client does not provide anonymity, guarantee zero retention, disable connected tools, clear service logs or change account data settings. A selected folder is a working directory, not a strict read boundary. Read-only tools may send information to the model. Keep secrets out of prompts and untrusted folders out of the workspace.
+
+**Windows edit mode.** Ephemera asks the edit-session server to prefer [Microsoft Execution Containers](https://learn.chatgpt.com/docs/windows/windows-sandbox) when supported. It does not change your saved configuration. The server must confirm the selected folder and workspace write access. If it returns read-only, check Windows sandbox setup in Codex and start a new session. A permission grant alone does not guarantee that Windows can launch a command.
 
 **Edits can persist.** In edit mode commands can modify files without further approval prompts. Stop, reset and close cannot undo those changes. Use a disposable copy or a version-controlled folder.
 

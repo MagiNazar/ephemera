@@ -105,6 +105,13 @@ class Window:
             bg=PANEL, fg=TEXT, selectcolor=FIELD, activebackground=PANEL,
             activeforeground=CYAN, font=('Segoe UI', 10), command=self.access)
         self.toggle.pack(side='right')
+        self.start_home = tk.BooleanVar(value=True)
+        self.home_toggle = tk.Checkbutton(options, text='Open picker at home',
+            variable=self.start_home, bg=PANEL, fg=TEXT, selectcolor=FIELD,
+            activebackground=PANEL, activeforeground=CYAN, font=('Segoe UI', 10))
+        self.home_toggle.pack(side='right', padx=(6, 12))
+        # Give controls priority over long paths at the minimum window width.
+        self.path.pack_configure(after=self.home_toggle)
         footer = self.row(root, BG, 21, 9, 'bottom')
         self.status = self.label(footer, 'Starting…', 9, CYAN)
         self.status.pack(side='left')
@@ -203,7 +210,10 @@ class Window:
                            fg='#ffcf93' if self.edit.get() else SOFT)
 
     def choose(self):
-        folder = filedialog.askdirectory(mustexist=True)
+        options = dict(parent=self.root, mustexist=True)
+        if self.start_home.get():
+            options['initialdir'] = str(Path.home())
+        folder = filedialog.askdirectory(**options)
         if folder:
             self.folder = folder
             self.path.config(text='  '+(folder if len(folder)<57 else '…'+folder[-54:]))
@@ -321,7 +331,7 @@ class Window:
         gen = self.generation
         model, effort = [None if c.get()==DEFAULT else c.get() for c in (self.model,self.effort)]
         self.busy = True
-        for widget in (self.pick, self.toggle, self.model, self.effort):
+        for widget in (self.pick, self.toggle, self.home_toggle, self.model, self.effort):
             widget.config(state='disabled')
         self.box.delete('1.0','end')
         self.note('You',prompt)
@@ -426,6 +436,7 @@ class Window:
         self.welcome.place(relx=.5,rely=.5,anchor='center')
         self.action.config(text='Send  ↑',command=self.submit,bg=CYAN,state='normal')
         self.pick.config(state='normal')
+        self.home_toggle.config(state='normal')
         self.toggle.config(state='normal')
         self.model.config(state='readonly')
         self.effort.config(state='readonly')

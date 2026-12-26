@@ -26,8 +26,12 @@ class Session:
     def __init__(self, folder, edit=False):
         self.edit=edit
         self.folder=str(Path(folder).resolve())
-        self.p=sp.Popen([binary(),'app-server','-c','memories.use_memories=false',
-            '-c','memories.generate_memories=false','-c','history.persistence="none"'],
+        args = [binary(), 'app-server', '-c', 'memories.use_memories=false',
+                '-c', 'memories.generate_memories=false', '-c', 'history.persistence="none"']
+        if edit:
+            # Prefer the desktop sandbox for this process only, subject to managed policy.
+            args.extend(['-c', 'features.prefer_mxc=true'])
+        self.p=sp.Popen(args,
             cwd=self.folder, stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.DEVNULL,
             creationflags=sp.CREATE_NO_WINDOW,encoding="utf-8")
         self.n=0
@@ -80,8 +84,16 @@ class Session:
         t=r['thread']
         if t.get('ephemeral') is not True or t.get('path'):
             raise RuntimeError('Temporary mode could not be verified. No prompt sent.')
-        if r['sandbox']['type']!=('workspaceWrite' if self.edit else 'readOnly') or r['approvalPolicy']!='never':
-            raise RuntimeError('Codex did not grant the selected mode. Reopen and try read-only. No prompt sent.')
+        requested = 'workspaceWrite' if self.edit else 'readOnly'
+        granted = r['sandbox']['type']
+        if granted != requested:
+            raise RuntimeError(
+                f'Codex returned {granted} instead of {requested}. No prompt sent. '
+                'Check Windows sandbox setup in Codex, then start a new session.')
+        if r['approvalPolicy'] != 'never':
+            raise RuntimeError('Unexpected approval policy. No prompt sent.')
+        if self.edit and Path(r['cwd']).resolve() != Path(self.folder).resolve():
+            raise RuntimeError('Codex selected a different working folder. No prompt sent.')
         self.id=t['id']
         return r['model']
     def models(self):
