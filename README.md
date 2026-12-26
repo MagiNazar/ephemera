@@ -43,6 +43,14 @@ Ephemera starts the user's installed app server locally over standard input and 
 
 **Edits can persist.** In edit mode commands can modify files without further approval prompts. Stop, reset and close cannot undo those changes. Use a disposable copy or a version-controlled folder.
 
+## Optional Windows cursors
+
+[Download the Ephemera cursor pack](https://github.com/MagiNazar/ephemera/raw/refs/heads/main/extras/Ephemera-Cursors.zip) (147 KB)
+
+Take the burning quill with you across Windows. The pack includes animated and still pointers in 32, 48 and 64 px. The silver nib is the click point. You can use them without installing Ephemera.
+
+Extract the ZIP somewhere you’ll keep it. Press **Win + R**, enter `main.cpl`, then choose **Pointers → Normal Select → Browse**. Try `Ephemera-32.ani` for a flickering flame or `Ephemera-32.cur` for a still quill. The included guide explains how to restore the standard arrow.
+
 ## Verification
 
 Run the offline tests on Windows with a desktop session available for Tk.
