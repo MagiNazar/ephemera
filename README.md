@@ -45,7 +45,7 @@ Ephemera starts the user's installed app server locally over standard input and 
 
 ## Optional Windows cursors
 
-[Download the Ephemera cursor pack](https://github.com/MagiNazar/ephemera/raw/refs/heads/main/extras/Ephemera-Cursors.zip) (147 KB)
+[Download the Ephemera cursor pack](https://github.com/MagiNazar/ephemera/raw/refs/heads/main/extras/Ephemera-Cursors.zip) (148 KB)
 
 Take the burning quill with you across Windows. The pack includes animated and still pointers in 32, 48 and 64 px. The silver nib is the click point. You can use them without installing Ephemera.
 
@@ -74,6 +74,15 @@ What I appreciate about ChatGPT’s Temporary Chat is the freedom to ask questio
 I shaped Ephemera’s features and visual direction, proposed the burning quill, and tested the client on Windows. Those tests caught an edit-mode failure that the first automated tests missed.
 
 I developed Ephemera with help from ChatGPT (Zen) and OpenAI Codex. They helped research the app-server protocol, write the Python client and tests, debug Windows sandbox behavior, and document the project. I used ChatGPT’s image generation to create the quill artwork.
+
+## License
+
+The [Ephemera No-Sale License 1.0](LICENSE) covers the code, documentation, quill artwork, animations and cursor pack to the extent the contributors hold those rights.
+
+- Use Ephemera at home, at work and on paid projects.
+- Modify and share it for free. Include the license and copyright notices, identify your changes and keep the no-sale terms.
+- You may charge for your own services, such as support or customization, and accept voluntary donations that grant no extra access or features.
+- You may not sell or paywall Ephemera, modified versions or the included assets, even as part of a paid bundle or subscription.
 
 ## Related projects
 
