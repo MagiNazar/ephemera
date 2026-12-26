@@ -52,3 +52,9 @@ The tests simulate server replies. For a live check, use an empty folder, give t
 Version 0.2.0 uses the [Codex App Server protocol](https://developers.openai.com/codex/app-server/). Changes to package layout, account permissions or protocol support can affect discovery and controls. If startup fails, verify desktop sign-in and installation. The optional `CODEX_ELECTRON_RESOURCES_PATH` environment variable must point to a trusted resources directory containing `codex.exe`.
 
 This release is intended for local, individual use. No OpenAI executables or credentials are bundled.
+
+## Acknowledgements
+
+I wanted a way to ask Codex follow-up questions without keeping the conversation in my saved threads. I shaped Ephemera’s features and visual direction, proposed the burning quill, and tested the client on Windows. Those tests caught an edit-mode failure that the first automated tests missed.
+
+I developed Ephemera with help from ChatGPT (Zen) and OpenAI Codex. They helped research the app-server protocol, write the Python client and tests, debug Windows sandbox behavior, and document the project. I used ChatGPT’s image generation to create the quill artwork.
