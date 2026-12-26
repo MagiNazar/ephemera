@@ -1,47 +1,51 @@
-# Temporary Codex
+<p align="center"><img src="assets/quill.png" width="128" alt="Silver quill dissolving into blue flame"></p>
 
-A small Windows launcher for one-off Codex conversations. Ask follow-up questions in the same window, then close it to end the thread. Start in an empty workspace or select a project folder.
+# Ephemera
 
-## Run
+A Windows desktop client for temporary conversations with the OpenAI Codex App Server. Keep follow-up questions in one window, then start a fresh session without adding a conversation to the saved thread list.
 
-Use Windows with Python 3.10 or newer, Tkinter, and a signed-in Codex desktop installation. No pip packages are required. From the repository root, run
+Ephemera is independently developed. It is not affiliated with, sponsored by or endorsed by OpenAI.
 
-~~~powershell
-python -I .\TemporaryCodex.pyw
-~~~
+## Run on Windows
 
-1. Leave **Allow edits** unchecked for a first run. Choose a trusted folder only if you want to work with its contents.
-2. Type in the bottom box. Press **Enter** to send or **Shift+Enter** to insert a line break.
-3. Check **Session verified** for the model and access mode. To switch folders or permissions, close the window and reopen it.
+1. Install Python 3.10 or newer with Tkinter. Install and sign in to the desktop app that provides Codex on Windows.
+2. Download and extract the whole project. Keep the launcher, session module and assets folder together.
+3. From the extracted directory, run the following in PowerShell.
 
-The optional **Create desktop shortcut** button points to the current script location. Keep the folder in place after creating the shortcut.
+```powershell
+python -I .\Ephemera.pyw
+```
 
-## What stays temporary?
+No pip packages are required. **Shortcut** creates a desktop shortcut pointing at this folder. An older launcher or shortcut stays separate.
 
-The launcher starts the bundled Codex app server over standard input and output. It requests an ephemeral thread, disables local Codex memory use and generation, and requests no prompt history. Before sending a prompt it checks the ephemeral flag, absence of a thread path, sandbox type and approval policy. Follow-ups reuse that thread ID.
+## First session
 
-**Treat prompts as online requests.** The launcher does not guarantee zero retention, change account training settings, disable connected services, or clear service and tool logs. Read-only access can still expose file contents to the model. Selecting a folder sets the working directory and does not guarantee that reads are confined there.
+- Leave the project blank for a disposable working directory, or choose a trusted folder. Read-only is the default. Select **Allow edits** only if persistent file changes are acceptable.
+- Leave the model on **Automatic** to use the server default. Pick a specific model to see its supported reasoning levels. Options can vary by account and installed version.
+- Press **Enter** to send or **Shift+Enter** for a newline. Responses stream as plain text, then display headings, bold text, inline code and fenced blocks with basic syntax highlighting. **Copy code** puts that block on the system clipboard.
+- **Stop** or **Esc** requests interruption of the active turn. **New session** or **Ctrl+N** clears the conversation and draft, resets workspace permissions and retains model preferences. **A−** and **A+** adjust transcript size.
+- Token counts and remaining usage windows appear when reported by the server. These are separate metrics. An empty indicator means data is unavailable.
 
-**Allow edits** requests workspace write access without further approval prompts. Commands can change files permanently. Closing the window does not roll changes back. Use a disposable copy of a trusted project for testing.
+## Privacy and permissions
+
+Ephemera starts the user's installed app server locally over standard input and output. On launch it queries available models and account limits. Before sending a prompt it checks that the server confirms an ephemeral thread with no saved path, the selected sandbox type and the expected approval policy. It requests disabled local memory generation, memory use and prompt history.
+
+**Temporary sessions still use online services.** This client does not provide anonymity, guarantee zero retention, disable connected tools, clear service logs or change account data settings. A selected folder is a working directory, not a strict read boundary. Read-only tools may send information to the model. Keep secrets out of prompts and untrusted folders out of the workspace.
+
+**Edits can persist.** In edit mode commands can modify files without further approval prompts. Stop, reset and close cannot undo those changes. Use a disposable copy or a version-controlled folder.
 
 ## Verification
 
-~~~powershell
+Run the offline tests on Windows with a desktop session available for Tk.
+
+```powershell
 python -I -m unittest discover -s tests -v
-~~~
+```
 
-The offline tests simulate app-server replies. They need no credentials and make no model calls.
-
-For a live check, start with a blank folder, give Codex a random phrase, and ask it to repeat the phrase in a follow-up. Close the window, reopen it, and ask again without revealing the phrase. This checks conversational recall only.
-
-The first Windows trial confirmed a live read-only reply and recall within the window. A new session did not recall the phrase. A separate isolated app-server check found no saved thread in the listing. Live editing remains unverified. If Codex returns a different permission mode, the launcher stops before sending the prompt.
+The tests simulate server replies. For a live check, use an empty folder, give the model a random phrase and ask for it in a follow-up. Start a new session and ask again without revealing the phrase. This tests recall only. Test editing separately in a disposable directory.
 
 ## Compatibility
 
-This independent prototype uses the executable bundled with the Windows desktop app. Package layout and protocol changes may affect startup. If discovery fails, check the desktop installation and sign-in. The script also supports CODEX_ELECTRON_RESOURCES_PATH pointing to a trusted resources directory containing codex.exe.
+Version 0.2.0 uses the [Codex App Server protocol](https://developers.openai.com/codex/app-server/). Changes to package layout, account permissions or protocol support can affect discovery and controls. If startup fails, verify desktop sign-in and installation. The optional `CODEX_ELECTRON_RESOURCES_PATH` environment variable must point to a trusted resources directory containing `codex.exe`.
 
-## Next steps
-
-- Render Markdown and improve dark mode.
-- Stream replies and add stop and new-session controls.
-- Explore model selection, usage reporting and connected-tool restrictions.
+This release is intended for local, individual use. No OpenAI executables or credentials are bundled.
