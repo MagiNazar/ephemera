@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/MagiNazar/MagiNazar/90d7bf591931cc96d91eaad6e39948abf41ce0a6/assets/ephemera.svg" width="128" alt="Silver quill dissolving into blue flame"></p>
+<p align="center"><img src="https://maginazar.github.io/MagiNazar/ephemera/quill.svg" width="128" alt="Silver quill dissolving into blue flame"></p>
 
 # Ephemera
 
