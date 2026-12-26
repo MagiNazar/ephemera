@@ -90,6 +90,20 @@ class WindowTests(unittest.TestCase):
         self.wait()
         self.assertIn('Complete', self.w.log.get('1.0', 'end'))
 
+    def test_native_quill_sizes(self):
+        for image, size in [(self.w.logo, 48), (self.w.hero, 128)]:
+            self.assertEqual((image.width(), image.height()), (size, size))
+
+    def test_chat_text_controls(self):
+        self.w.larger.invoke()
+        self.assertEqual(self.w.size_label['text'], '12 pt')
+        self.w.smaller.invoke()
+        self.assertEqual(self.w.size_label['text'], '11 pt')
+        self.w.resize(-20)
+        self.assertEqual(self.w.smaller['state'], 'disabled')
+        self.w.resize(20)
+        self.assertEqual(self.w.larger['state'], 'disabled')
+
     def test_format_limits(self):
         self.assertEqual(app['format_limits']({}), '')
         self.assertEqual(app['format_limits']({'primary': {
