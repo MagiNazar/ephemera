@@ -69,6 +69,8 @@ This release is intended for local, individual use. No OpenAI executables or cre
 
 ## Acknowledgements
 
-I wanted a way to ask Codex follow-up questions without keeping the conversation in my saved threads. I shaped Ephemera’s features and visual direction, proposed the burning quill, and tested the client on Windows. Those tests caught an edit-mode failure that the first automated tests missed.
+What I appreciate about ChatGPT’s Temporary Chat is the freedom to ask questions, work through an idea, and move on without the app saving the conversation in my chat history. I built Ephemera because I wanted that same freedom in Codex.
+
+I shaped Ephemera’s features and visual direction, proposed the burning quill, and tested the client on Windows. Those tests caught an edit-mode failure that the first automated tests missed.
 
 I developed Ephemera with help from ChatGPT (Zen) and OpenAI Codex. They helped research the app-server protocol, write the Python client and tests, debug Windows sandbox behavior, and document the project. I used ChatGPT’s image generation to create the quill artwork.
