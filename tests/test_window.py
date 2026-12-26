@@ -1,0 +1,96 @@
+"""Offline Windows/Tk interaction tests with a simulated local server."""
+import runpy
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+app = runpy.run_path(str(Path(__file__).resolve().parents[1] / 'Ephemera.pyw'))
+Window = app['Window']
+
+
+class Simulated:
+    def __init__(self, folder, edit):
+        self.cancel = threading.Event()
+        self.requests = []
+        self.folder = Path(folder)
+        self.closed = False
+
+    def start(self):
+        self.id = 'example'
+        return 'test-model'
+
+    def turn(self, prompt, model, effort, emit):
+        self.requests.append((prompt, model, effort))
+        emit('delta', 'interim')
+        if prompt == 'wait':
+            self.cancel.wait(3)
+            return
+        emit('tokens', 1200)
+        yield '**Complete**\n```python\nprint(42)\n```'
+
+    def interrupt(self):
+        self.cancel.set()
+
+    def close(self):
+        self.closed = True
+        self.cancel.set()
+
+
+class WindowTests(unittest.TestCase):
+    def setUp(self):
+        self.root = app['tk'].Tk()
+        self.root.withdraw()
+        with patch.object(Window, 'discover'):
+            self.w = Window(self.root)
+        self.addCleanup(self.w.close)
+        self.w.models = {'sample': ['medium']}
+        self.w.model.set('sample')
+        self.w.efforts()
+        self.w.effort.set('medium')
+
+    def submit(self, prompt):
+        with patch.dict(Window.submit.__globals__, Session=Simulated):
+            self.w.box.insert('end', prompt)
+            self.w.submit()
+
+    def wait(self):
+        end = time.monotonic()+3
+        while self.w.busy and time.monotonic() < end:
+            self.root.update()
+            time.sleep(.01)
+        self.assertFalse(self.w.busy)
+
+    def test_followup_and_reset(self):
+        for prompt in ('one', 'two'):
+            self.submit(prompt)
+            self.wait()
+        server = self.w.session
+        self.assertEqual(server.requests, [(q, 'sample', 'medium') for q in ('one', 'two')])
+        output = self.w.log.get('1.0', 'end')
+        self.assertEqual(output.count('Complete'), 2)
+        self.assertNotIn('interim', output)
+        self.assertNotIn('**', output)
+        self.assertEqual(len(self.w.copy_tags), 2)
+        self.assertIn('1,200', self.w.tokens['text'])
+        with patch.object(app['messagebox'], 'askokcancel', return_value=True):
+            self.w.reset()
+        self.assertTrue(server.closed)
+        self.assertFalse(server.folder.exists())
+        self.assertFalse(self.w.edit.get())
+        self.assertEqual(self.w.log.get('1.0', 'end-1c'), '')
+
+    def test_stop_and_continue(self):
+        self.submit('wait')
+        self.w.stop()
+        self.wait()
+        self.assertEqual(self.w.status['text'], 'Stopped')
+        self.submit('more')
+        self.wait()
+        self.assertIn('Complete', self.w.log.get('1.0', 'end'))
+
+    def test_format_limits(self):
+        self.assertEqual(app['format_limits']({}), '')
+        self.assertEqual(app['format_limits']({'primary': {
+            'windowDurationMins': 300, 'usedPercent': 13}}), '5h · 87% left')
