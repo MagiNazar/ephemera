@@ -234,7 +234,7 @@ class Window:
         self.motion = QuillMotion(self.welcome, self.hero)
         self.intro = tk.Frame(self.welcome, bg=BG)
         self.label(self.intro, 'Start a temporary session', 18, TEXT, bold=True).pack(pady=4)
-        self.label(self.intro, 'Explore an idea. Ask a question. Leave no saved thread.', 11).pack()
+        self.label(self.intro, 'Explore an idea. Ask a question. Leave no conversation behind.', 11).pack()
         hints = tk.Frame(self.intro, bg=BG)
         hints.pack(pady=6)
         self.label(hints, 'Enter to send    ·    Shift + Enter for a new line', 10, LILAC).pack(side='left')
