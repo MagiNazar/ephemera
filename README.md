@@ -86,4 +86,4 @@ The [Ephemera No-Sale License 1.0](LICENSE) covers the code, documentation, quil
 
 ## Related projects
 
-[Lumi Launcher](https://github.com/MagiNazar/lumi-launcher) brings a little silver wolf pup to your Android screen. Tap Lumi to open ChatGPT.
+[Tishari Launcher](https://github.com/MagiNazar/tishari-launcher) brings a little silver wolf pup to your Android screen. Double-tap Tisha to open ChatGPT.
