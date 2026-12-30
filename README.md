@@ -2,6 +2,8 @@
 
 # Ephemera
 
+![Windows Python 3.10+](https://img.shields.io/badge/Windows-Python%203.10%2B-176B68) [![Latest release including prereleases](https://img.shields.io/github/v/release/MagiNazar/ephemera?include_prereleases&sort=date&color=385A85)](https://github.com/MagiNazar/ephemera/releases)
+
 A Windows desktop client for temporary conversations with the OpenAI Codex App Server. Keep follow-up questions in one window, then start a fresh session without adding a conversation to the saved thread list.
 
 Ephemera is independently developed. It is not affiliated with, sponsored by or endorsed by OpenAI.
@@ -50,6 +52,12 @@ Ephemera starts the user's installed app server locally over standard input and 
 Take the burning quill with you across Windows. The pack includes animated and still pointers in 32, 48 and 64 px. The silver nib is the click point. You can use them without installing Ephemera.
 
 Extract the ZIP somewhere you’ll keep it. Press **Win + R**, enter `main.cpl`, then choose **Pointers → Normal Select → Browse**. Try `Ephemera-32.ani` for a flickering flame or `Ephemera-32.cur` for a still quill. The included guide explains how to restore the standard arrow.
+
+## Engineering highlights
+
+- **Checking permissions before sending a prompt.** [The session code](session.py) checks that the server reports a temporary thread with no saved path and the requested permissions. In edit mode it also checks the working folder. A mismatch stops the request before the prompt leaves the client.
+- **Streaming replies in a desktop window.** [The Tkinter client](Ephemera.pyw) runs server work on background threads. A queue carries updates back to the UI thread so the window stays responsive while a reply arrives.
+- **Testing the protocol.** [Offline tests](tests/) simulate server replies. The [manual checks](#verification) cover behavior that depends on the installed Codex version and the Windows environment.
 
 ## Verification
 
