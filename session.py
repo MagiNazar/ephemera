@@ -22,12 +22,20 @@ def binary():
         if d.is_absolute() and (d/"codex.exe").is_file(): return d/"codex.exe"
     raise RuntimeError("Cannot locate the Codex desktop installation. Check for updates.")
 
+def toml_value(value):
+    if isinstance(value, dict):
+        return '{'+','.join(key+'='+toml_value(v) for key,v in value.items())+'}'
+    return json.dumps(value,ensure_ascii=False)
+
+
 class Session:
-    def __init__(self, folder, edit=False):
+    def __init__(self, folder, edit=False, overrides=None):
         self.edit=edit
         self.folder=str(Path(folder).resolve())
         args = [binary(), 'app-server', '-c', 'memories.use_memories=false',
                 '-c', 'memories.generate_memories=false', '-c', 'history.persistence="none"']
+        for key, value in (overrides or {}).items():
+            args.extend(['-c', key+'='+toml_value(value)])
         if edit:
             # Prefer the desktop sandbox for this process only, subject to managed policy.
             args.extend(['-c', 'features.prefer_mxc=true'])
@@ -75,7 +83,7 @@ class Session:
                 return m['result']
             if method=='turn/start' and 'method' in m: self.pending.append(m)
     def initialize(self):
-        self.rpc('initialize',clientInfo=dict(name='ephemera',version='0.2.0'))
+        self.rpc('initialize',clientInfo=dict(name='ephemera',version='0.5.0'))
         self.send(method='initialized')
     def start(self, initialized=False):
         if not initialized: self.initialize()
@@ -92,7 +100,7 @@ class Session:
                 'Check Windows sandbox setup in Codex, then start a new session.')
         if r['approvalPolicy'] != 'never':
             raise RuntimeError('Unexpected approval policy. No prompt sent.')
-        if self.edit and Path(r['cwd']).resolve() != Path(self.folder).resolve():
+        if (self.edit or self.review) and Path(r['cwd']).resolve() != Path(self.folder).resolve():
             raise RuntimeError('Codex selected a different working folder. No prompt sent.')
         self.id=t['id']
         return r['model']
@@ -116,6 +124,10 @@ class Session:
             self.send(method='turn/interrupt', id='stop-'+active,
                       params=dict(threadId=self.id, turnId=active))
 
+    schema = None
+    review = False
+    inputs = ()
+
     def turn(self, prompt, model=None, effort=None, emit=lambda *_: None):
         account = self.rpc('account/read', refreshToken=False)
         if account and account.get('requiresOpenaiAuth') and not account.get('account'):
@@ -128,8 +140,14 @@ class Session:
         if self.cancel.is_set():
             emit('stopped', None)
             return
+        if self.schema:
+            options['outputSchema'] = self.schema
+        if self.review:
+            from project import SCHEMA, REVIEW
+            options['outputSchema'] = SCHEMA
+            prompt += REVIEW
         result = self.rpc('turn/start', threadId=self.id,
-                          input=[dict(type='text', text=prompt, text_elements=[])], **options)
+                          input=[dict(type='text', text=prompt, text_elements=[]), *self.inputs], **options)
         self.active = result['turn']['id']
         try:
             if self.cancel.is_set():
@@ -143,11 +161,38 @@ class Session:
                 if p.get('threadId') != self.id or p.get('turnId', self.active) != self.active:
                     continue
                 if method == 'item/agentMessage/delta':
-                    emit('delta', p['delta'])
+                    if not self.review:
+                        emit('delta', p['delta'])
+                elif method in ('item/started', 'item/completed') and p['item']['type'] in (
+                        'commandExecution', 'fileChange', 'mcpToolCall', 'webSearch', 'dynamicToolCall'):
+                    emit('activity', (method, p['item']))
+                elif method == 'turn/diff/updated':
+                    emit('diff', p['diff'])
                 elif method == 'thread/tokenUsage/updated':
-                    emit('tokens', p['tokenUsage']['total']['totalTokens'])
+                    usage = p['tokenUsage']
+                    emit('tokens', usage['total']['totalTokens'])
+                    window = usage.get('modelContextWindow')
+                    last = (usage.get('last') or {}).get('totalTokens')
+                    emit('context', (last, window))
                 elif method == 'item/completed' and p['item']['type'] == 'agentMessage':
-                    yield p['item']['text']
+                    text = p['item']['text']
+                    if self.review and p['item'].get('phase') != 'commentary':
+                        try:
+                            response = json.loads(text)
+                            answer, edits = response['answer'], response['edits']
+                        except (ValueError, TypeError, KeyError):
+                            yield text
+                            continue
+                        if not (isinstance(answer, str) and isinstance(edits, list)
+                                and all(isinstance(edit, dict) and all(isinstance(edit.get(k), str)
+                                    for k in ("path", "before", "after")) for edit in edits)):
+                            yield "Invalid review response. No edits proposed."
+                            continue
+                        yield answer
+                        if edits:
+                            emit('proposals', edits)
+                    else:
+                        yield text
                 elif method == 'turn/completed' and p['turn']['id'] == self.active:
                     turn = p['turn']
                     if turn['status'] == 'interrupted':

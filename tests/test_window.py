@@ -43,7 +43,7 @@ class WindowTests(unittest.TestCase):
         self.root = app['tk'].Tk()
         self.root.withdraw()
         with patch.object(Window, 'discover'):
-            self.w = Window(self.root)
+            self.w = Window(self.root, local=False)
         self.addCleanup(self.w.close)
         self.w.models = {'sample': ['medium']}
         self.w.model.set('sample')

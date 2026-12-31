@@ -12,6 +12,8 @@ from pathlib import Path
 HOME = Path(__file__).resolve().parent
 sys.path.insert(0, str(HOME))
 from session import Session, shell
+from local_engine import Runtime, LocalSession
+from team_ui import TeamPanel
 
 BG, PANEL, FIELD = '#000323', '#101831', '#172343'
 TEXT, SOFT, CYAN, LILAC = '#edf4ff', '#aec0dd', '#4ce6ff', '#b1a0ff'
@@ -105,18 +107,22 @@ def quill_icons():
 
 def shortcut():
     try:
+        exists = shell("[int](Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Ephemera.lnk'))") == '1'
+        if exists and not messagebox.askokcancel('Update Ephemera shortcut?',
+                'Point the existing Ephemera shortcut at this build and its static transparent icon?',default='cancel'):
+            return
         shell(r"""
         $w=New-Object -ComObject WScript.Shell
         $p=Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Ephemera.lnk'
-        if(Test-Path -LiteralPath $p){throw 'Existing shortcut'}
+        if((Test-Path -LiteralPath $p) -and $env:REPLACE_LINK -ne 'yes'){throw 'Existing shortcut'}
         $s=$w.CreateShortcut($p)
         $s.TargetPath=$env:PYW_EXE
         $s.Arguments='-I "'+$env:LAUNCH_FILE+'"'
         $s.WorkingDirectory=Split-Path $env:LAUNCH_FILE
         $s.IconLocation=(Join-Path $s.WorkingDirectory 'assets\ephemera.ico')+',0'
         $s.Save()
-        """,PYW_EXE=str(Path(sys.executable).with_name("pythonw.exe")),LAUNCH_FILE=str(Path(__file__).resolve()))
-        messagebox.showinfo("Shortcut created","Keep this launcher in its current folder.")
+        """,REPLACE_LINK="yes" if exists else "no",PYW_EXE=str(Path(sys.executable).with_name("pythonw.exe")),LAUNCH_FILE=str(Path(__file__).resolve()))
+        messagebox.showinfo("Shortcut updated" if exists else "Shortcut created","Keep this launcher in its current folder.")
     except Exception:
         messagebox.showerror("Shortcut unavailable","Check desktop permissions or an existing Ephemera shortcut.")
 
@@ -135,12 +141,19 @@ def format_limits(snapshot):
     return '   /   '.join(parts)
 
 
-class Window:
-    def __init__(self, root):
+from project_ui import ProjectUI
+
+class Window(ProjectUI):
+    def __init__(self, root, local=True):
+        self.local = local
+        self.runtime = None
+        self.snapshots = {}
+        self.assignments = {}
+        self.team_panel = None
         self.root = root
-        root.title('Ephemera')
-        root.geometry('980x760')
-        root.minsize(820, 620)
+        root.title('Ephemera  ·  0.5.0 preview')
+        root.geometry('1020x820')
+        root.minsize(840, 680)
         root.configure(bg=BG)
         root.iconbitmap(str(HOME/'assets/ephemera.ico'))
         self.logo, self.hero = quill_icons()
@@ -170,14 +183,25 @@ class Window:
         self.smaller = self.button(header, '\u2212', lambda: self.resize(-1), FIELD)
         self.smaller.pack(side='right')
         self.label(header, 'Chat text', 10).pack(side='right', padx=(0, 8))
+        provider = self.row(root, BG, 20, 3)
+        self.backend = self.button(provider, '', self.switch, FIELD)
+        self.backend.pack(side='right')
+        self.refresh = self.button(provider, 'Refresh models', self.reload_models, FIELD)
+        self.refresh.pack(side='right', padx=8)
+        self.badge = self.label(provider, '', 10, CYAN, bold=True)
+        self.badge.pack(side='left')
+        self.overview = self.button(provider, 'Project map', self.show_map, FIELD)
+        self.overview.pack(side='right')
+        self.team_button = self.button(provider,'Team',self.open_team,CYAN)
         options = self.row(root, PANEL, 18, 10)
         self.pick = self.button(options, 'Choose folder', self.choose, FIELD)
         self.pick.pack(side='left')
         self.path = self.label(options, '  Empty workspace')
         self.path.pack(side='left', fill='x', expand=True)
-        self.toggle = tk.Checkbutton(options, text='Allow edits', variable=self.edit,
-            bg=PANEL, fg=TEXT, selectcolor=FIELD, activebackground=PANEL,
-            activeforeground=CYAN, font=('Segoe UI', 10), command=self.access)
+        self.toggle = ttk.Combobox(options, values=['Read-only', 'Review edits', 'Allow edits'],
+                                    state='readonly', width=14)
+        self.toggle.current(0)
+        self.toggle.bind('<<ComboboxSelected>>', lambda event: self.access())
         self.toggle.pack(side='right')
         self.start_home = tk.BooleanVar(value=True)
         self.home_toggle = tk.Checkbutton(options, text='Open picker at home',
@@ -209,6 +233,7 @@ class Window:
         controls = self.row(composer, PANEL, 0, 0, 'bottom')
         self.model = self.combo(controls, 'Model', 23, self.efforts)
         self.effort = self.combo(controls, 'Reasoning', 11)
+        self.effort_label = controls.winfo_children()[-2]
         self.action = self.button(controls, 'Send  ↑', self.submit, CYAN)
         self.action.pack(side='right')
         self.box = tk.Text(composer, height=3, wrap='word', font=('Segoe UI', 12),
@@ -218,9 +243,10 @@ class Window:
         self.box.bind('<Return>', self.enter)
         root.bind('<Control-n>', lambda e: self.reset())
         root.bind('<Escape>', lambda e: self.stop())
+        self.setup_project()
         self.notice = self.label(root, '', 9)
         self.notice.pack(side='bottom', pady=7)
-        self.access()
+        self.configure_backend()
         self.body = tk.Frame(root, bg=BG)
         self.body.pack(fill='both', expand=True, padx=22)
         self.log = tk.Text(self.body, bg=BG, fg=TEXT, wrap='word', padx=20, pady=8,
@@ -234,7 +260,9 @@ class Window:
         self.motion = QuillMotion(self.welcome, self.hero)
         self.intro = tk.Frame(self.welcome, bg=BG)
         self.label(self.intro, 'Start a temporary session', 18, TEXT, bold=True).pack(pady=4)
-        self.label(self.intro, 'Explore an idea. Ask a question. Leave no conversation behind.', 11).pack()
+        self.caption = self.label(self.intro, '', 11)
+        self.caption.pack()
+        self.update_intro()
         hints = tk.Frame(self.intro, bg=BG)
         hints.pack(pady=6)
         self.label(hints, 'Enter to send    ·    Shift + Enter for a new line', 10, LILAC).pack(side='left')
@@ -244,7 +272,7 @@ class Window:
         self.animate.pack(side='left', padx=(14, 0))
         self.show_welcome()
         self.box.focus_set()
-        root.protocol('WM_DELETE_WINDOW', self.close)
+        root.protocol('WM_DELETE_WINDOW', self.confirm_close)
         self.timer = root.after(60, self.poll)
         self.discover()
 
@@ -298,7 +326,11 @@ class Window:
         self.log.tag_config('literal', foreground='#8fe5c0')
 
     def access(self):
-        mode = 'Edits persist' if self.edit.get() else 'Read-only'
+        self.edit.set(self.toggle.current() == 2)
+        mode = ('Read-only', 'Review each file before applying', 'Edits persist')[self.toggle.current()]
+        if self.local:
+            self.notice.config(text=mode+'    ·    Only chat and attached snapshots go to local Ollama    ·    No shell access',fg=CYAN)
+            return
         self.notice.config(text=mode+'    ·    No saved thread    ·    Online requests and tool logs may persist',
                            fg='#ffcf93' if self.edit.get() else SOFT)
 
@@ -332,12 +364,79 @@ class Window:
             self.folder = folder
             self.path.config(text='  '+(folder if len(folder)<57 else '…'+folder[-54:]))
 
+    def open_team(self):
+        if self.busy or not self.local:
+            return
+        if not self.runtime or not self.runtime.names:
+            return messagebox.showinfo('Team','Wait for local model discovery or refresh Ollama.')
+        TeamPanel(self)
+
+    def update_intro(self):
+        self.caption.config(text=('Attach files or preview a project map to give your local model context.'
+                                if self.local else 'Choose a project or ask Codex a question in an empty workspace.'))
+
+    def configure_backend(self):
+        self.badge.config(text='OLLAMA   /   LOCAL ONLY   ·   No cloud fallback' if self.local else
+                          'CODEX   /   ONLINE   ·   Content may leave this PC',
+                          fg=CYAN if self.local else '#ffcf93')
+        if self.local:
+            self.overview.pack(side='right')
+            self.team_button.pack(side='right',padx=5)
+        else:
+            self.team_button.pack_forget()
+            self.overview.pack_forget()
+        self.backend.config(text='Switch to Codex' if self.local else 'Switch to Ollama')
+        self.toggle.config(values=['Read-only','Review edits'] + ([] if self.local else ['Allow edits']))
+        self.toggle.current(0)
+        self.model.config(values=[DEFAULT])
+        self.model.set('Select a model' if self.local else DEFAULT)
+        self.effort_label.config(text='Context' if self.local else 'Reasoning')
+        self.efforts()
+        self.access()
+
+    def switch(self):
+        if self.busy:
+            return
+        msg = ('Start a clean online session? Codex will contact OpenAI. ' if self.local else
+               'Start a clean local Ollama session? ')
+        if not messagebox.askokcancel('Switch provider',msg+'Clear chat, attachments, project selection and draft?'):
+            return
+        self.reset(switching=True)
+
+    def reload_models(self):
+        if self.session or self.busy:
+            return
+        self.release()
+        self.models = {}
+        self.model.set('Select a model' if self.local else DEFAULT)
+        self.model.config(values=[])
+        self.discover()
+
     def efforts(self, event=None):
+        if self.local:
+            self.effort.config(values=['4096','8192','16384','32768','65536'])
+            if self.effort.get() not in self.effort['values']:
+                self.effort.set('8192')
+            return
         self.effort.config(values=[DEFAULT]+self.models.get(self.model.get(), []))
         self.effort.current(0)
 
     def discover(self):
         generation = self.generation
+        if self.local:
+            self.models = {}
+            self.status.config(text='Checking local Ollama…')
+            self.refresh.config(state='disabled')
+            self.runtime = runtime = Runtime()
+            def local_load():
+                try:
+                    names = runtime.start()
+                    self.events.put((generation,'local_models',names))
+                except Exception as exc:
+                    runtime.close()
+                    self.events.put((generation,'local_error',str(exc)))
+            threading.Thread(target=local_load,daemon=True).start()
+            return
         def load():
             with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
                 server = None
@@ -434,7 +533,18 @@ class Window:
         prompt = self.box.get('1.0','end-1c').strip()
         if self.busy or not prompt or self.action['state']=='disabled':
             return
-        edit = self.edit.get()
+        if self.local and (not self.runtime or self.model.get() not in self.runtime.names):
+            messagebox.showinfo('Local model required','Choose an installed model or refresh Ollama. Nothing was sent.')
+            return
+        review = self.toggle.current() == 1
+        if review and not self.folder:
+            messagebox.showinfo('Choose a folder', 'Select a trusted project for reviewed edits.')
+            return
+        edit = self.edit.get() and not self.local
+        if self.local and review and not any(part['type']=='text' and path.is_relative_to(self.folder)
+                                             for path,part in zip(self.paths,self.parts)):
+            messagebox.showinfo('Attach project files','Attach the project text files you want reviewed for this turn.')
+            return
         if not self.session:
             if edit and not self.folder:
                 messagebox.showinfo('Choose a folder','Select a trusted project before enabling edits.')
@@ -442,10 +552,10 @@ class Window:
             if edit and not messagebox.askokcancel('Allow persistent edits?',
                     self.folder+'\n\nCodex can run commands and change files without further prompts. Continue?'):
                 return
-            if not self.folder:
+            if not self.folder and not self.local:
                 self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
             try:
-                self.session = Session(self.folder or self.tmp.name, edit)
+                self.session = LocalSession(self.runtime, self.folder) if self.local else Session(self.folder or self.tmp.name, edit)
             except Exception as error:
                 self.note('Notice',str(error))
                 if self.tmp:
@@ -453,15 +563,32 @@ class Window:
                     self.tmp = None
                 return
         server = self.session
+        server.review = review
+        server.inputs = self.parts
+        if self.local:
+            server.paths = list(self.paths)
+            self.snapshots = {p:part['text'].split('\n',1)[1] for p,part in zip(self.paths,self.parts)
+                              if part['type']=='text'}
+        self.turns.append([prompt, ''])
+        self.diff_index = None
+        if self.paths:
+            self.note('Notice', 'Attached · ' + ', '.join(p.name for p in self.paths))
+        self.last_parts = (self.parts, self.paths) if self.local else ([],[])
+        self.clear_files()
         server.cancel.clear()
         gen = self.generation
         model, effort = [None if c.get()==DEFAULT else c.get() for c in (self.model,self.effort)]
+        self.context.config(text='')
         self.busy = True
+        self.refresh.config(state='disabled')
+        self.backend.config(state='disabled')
+        self.team_button.config(state='disabled')
+        self.overview.config(state='disabled')
         for widget in (self.pick, self.toggle, self.home_toggle, self.model, self.effort):
             widget.config(state='disabled')
         self.box.delete('1.0','end')
         self.note('You',prompt)
-        self.status.config(text='Working…')
+        self.status.config(text='Local model working…' if self.local else 'Working…')
         self.action.config(text='Stop  ■',bg='#ffbcae',command=self.stop)
         def emit(kind, value):
             self.events.put((gen, kind, value))
@@ -493,7 +620,26 @@ class Window:
                 break
             if gen != self.generation:
                 continue
-            if kind == 'models':
+            if kind in ('activity','context','diff','proposals'):
+                self.project_event(kind, value)
+            elif kind == 'map_ready':
+                self.show_inventory(value)
+            elif kind in ('local_models','local_error'):
+                self.refresh.config(state='normal')
+                if kind=='local_error':
+                    self.status.config(text='Ollama unavailable · Refresh to retry')
+                    self.note('Notice',value)
+                else:
+                    self.models = dict.fromkeys(value,[])
+                    self.model.config(values=value)
+                    if value:
+                        self.model.set(self.model.get() if self.model.get() in value else next((m for m in value if m.startswith('hermes3:')),value[0]))
+                        self.status.config(text=f'{len(value)} local models · Cloud disabled')
+                    else:
+                        self.status.config(text='No local models · Install one in Ollama, then refresh')
+            elif kind == 'notice':
+                self.note('Notice',value)
+            elif kind == 'models':
                 self.models = value
                 self.model.config(values=[DEFAULT]+list(value))
                 if not self.session:
@@ -509,6 +655,7 @@ class Window:
             elif kind == 'delta':
                 self.note('Assistant', value, True)
             elif kind == 'message':
+                self.turns[-1][1] += value + '\n'
                 self.note('Assistant', value)
             elif kind in ('done','error'):
                 if self.streaming:
@@ -516,17 +663,31 @@ class Window:
                     self.log.config(state='normal')
                     self.log.insert('end','\n\n')
                     self.log.config(state='disabled')
+                self.backend.config(state='normal')
+                self.team_button.config(state='normal')
+                self.overview.config(state='normal')
+                self.session.inputs = ()
                 self.busy = False
                 self.action.config(text='Send  ↑',command=self.submit,bg=CYAN,state='normal')
                 for widget in (self.model,self.effort):
                     widget.config(state='readonly')
-                if kind=='error':
+                if kind=='error' and self.local:
+                    self.note('Notice',value)
+                    self.status.config(text='Local request failed · Retry or change model')
+                    if not self.box.get('1.0','end-1c') and not self.paths:
+                        self.box.insert('end',self.turns[-1][0])
+                        self.parts, self.paths = self.last_parts
+                        if self.paths:
+                            self.chip.config(text=f'{len(self.paths)} attached · Manage')
+                elif kind=='error':
                     self.note('Notice',value)
                     self.status.config(text='Start a new session to retry')
                     self.action.config(state='disabled')
                     self.session.close()
                 else:
                     self.status.config(text='Stopped' if self.session.cancel.is_set() else 'Ready · Temporary session')
+                self.last_parts = ([],[])
+                self.snapshots.clear()
         self.timer = self.root.after(45,self.poll)
 
     def release(self):
@@ -537,19 +698,37 @@ class Window:
         if self.session:
             self.session.close()
             self.session = None
+        if self.runtime:
+            self.runtime.close()
+            self.runtime = None
         if self.tmp:
             self.tmp.cleanup()
             self.tmp = None
 
-    def reset(self):
+    def reset(self, switching=False):
         self.hide_tip()
-        if (self.session or self.box.get('1.0','end-1c').strip()) and not messagebox.askokcancel(
+        if not switching and (self.paths or self.session or self.box.get('1.0','end-1c').strip()) and not messagebox.askokcancel(
                 'New session', 'End the current session and clear the chat and draft? File changes will remain.'):
             return
         self.release()
+        self.last_parts = ([],[])
+        self.snapshots.clear()
+        if switching:
+            self.local = not self.local
+            self.models = {}
+            self.usage.config(text='')
+            self.configure_backend()
+            self.update_intro()
+        self.backend.config(state='normal')
+        self.refresh.config(state='normal')
+        self.team_button.config(state='normal')
+        self.assignments.clear()
+        self.overview.config(state='normal')
         self.busy = self.streaming = False
         self.folder = None
         self.path.config(text='  Empty workspace')
+        self.clear_project()
+        self.toggle.current(0)
         self.edit.set(False)
         self.access()
         self.log.config(state='normal')
@@ -564,17 +743,20 @@ class Window:
         self.action.config(text='Send  ↑',command=self.submit,bg=CYAN,state='normal')
         self.pick.config(state='normal')
         self.home_toggle.config(state='normal')
-        self.toggle.config(state='normal')
+        self.toggle.config(state='readonly')
         self.model.config(state='readonly')
         self.effort.config(state='readonly')
         self.tokens.config(text='')
         self.status.config(text='Ready')
         self.box.focus_set()
-        if not self.models:
+        if self.local or not self.models:
             self.discover()
 
     def close(self):
+        if self.team_panel:
+            self.team_panel.stop()
         self.motion.pause()
+        self.remove_drop()
         self.hide_tip()
         self.release()
         self.root.after_cancel(self.timer)
