@@ -2,6 +2,7 @@
 
 ## 0.5.0 preview 1 — 2026-12-31
 
+- Turned the cursor artwork upright and moved the click point to the lower-left nib in every static and animated size. Slowed the 40-frame flame from 15 to 10 frames per second for a four-second loop.
 - Added a Team window with per-role models, editable instructions, independent activity tabs and a stop control. Run one role manually or pass reports through Analyst, Developer and Reviewer in sequence.
 - Added optional Hybrid delegation. Codex receives a separately written online brief. Local answers pause for review, editing or withholding before each return. A six-request cap limits delegation. Regular local chat remains the default.
 - Added an experimental Hybrid MCP adapter and a separate structured-response Hybrid mode. Neither silently switches to the other. Live signed-in delegation needs verification. Restricted Windows environments may prevent MCP helper startup.
