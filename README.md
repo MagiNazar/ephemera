@@ -4,7 +4,11 @@
 
 ![Windows Python 3.10+](https://img.shields.io/badge/Windows-Python%203.10%2B-176B68) [![Latest release including prereleases](https://img.shields.io/github/v/release/MagiNazar/ephemera?include_prereleases&sort=date&color=385A85)](https://github.com/MagiNazar/ephemera/releases)
 
-A Windows desktop client for temporary conversations with local Ollama or online Codex. Keep follow-up questions in one window, then start a fresh session without adding a conversation to the saved thread list.
+Ephemera is a local-first Windows workspace for temporary AI-assisted development. Start with a local model, give three specialists a coding task, or ask Codex to coordinate the work. In hybrid mode, you write a separate online brief and review each local report before deciding what to share.
+
+[Stable Windows release · v0.2.0](https://github.com/MagiNazar/ephemera/releases/tag/v0.2.0) · [Preview source · v0.5.0 preview 1](https://github.com/MagiNazar/ephemera/archive/refs/heads/main.zip) · [Engineering highlights](#engineering-highlights) · [Changelog](CHANGELOG.md)
+
+The instructions below describe the preview on `main`. The stable release supports Codex sessions. Local teams and experimental hybrid delegation are available in the preview.
 
 Ephemera is independently developed. It is not affiliated with, sponsored by or endorsed by OpenAI.
 
@@ -110,9 +114,20 @@ Extract the ZIP somewhere you’ll keep it. Press **Win + R**, enter `main.cpl`,
 
 ## Engineering highlights
 
-- **Checking permissions before sending a prompt.** [The session code](session.py) checks that the server reports a temporary thread with no saved path and the requested permissions. In edit mode it also checks the working folder. A mismatch stops the request before the prompt leaves the client.
-- **Streaming replies in a desktop window.** [The Tkinter client](Ephemera.pyw) runs server work on background threads. A queue carries updates back to the UI thread so the window stays responsive while a reply arrives.
-- **Testing the protocol.** [Offline tests](tests/) simulate server replies. The [manual checks](#verification) cover behavior that depends on the installed Codex version and the Windows environment.
+- **Local inference.** The [Ollama runtime](local_engine.py) starts a separate service on the loopback interface and waits for confirmation that cloud features are disabled. If that check fails, the request stops. There’s no automatic switch to Codex.
+- **Multi-agent orchestration.** The [team coordinator](team.py) can run one specialist or pass reports from Analyst to Developer to Reviewer. Each role gets its own model and instructions. Sequential execution and a one-model limit reduce GPU memory contention at the cost of reload time when switching models.
+- **Human review in hybrid workflows.** An online Codex lead can request local work through structured replies or an experimental [MCP adapter](agent_bridge.py). Both paths pause at the same [review window](team_ui.py). The user can edit the report, send it as displayed, or withhold it. Closing the window withholds the report.
+- **Session and edit safeguards.** The [Codex client](session.py) checks temporary status, saved path and permissions before sending a prompt. In [Review edits](project.py), the app checks the current file against the reviewed snapshot before applying an approved change.
+- **Responsive desktop UI.** The [Tkinter client](Ephemera.pyw) runs inference requests on worker threads. A queue delivers streamed text and activity updates to the UI thread so the user can interrupt a turn.
+- **Evaluation and testing.** The [benchmark](benchmark.py) uses fixed synthetic prompts and records load time, token counts and generation speed. All 61 [offline tests](tests/) passed on Windows for this preview, including checks for redaction, cancellation and stale edits. Live signed-in hybrid delegation still needs verification.
+
+## Engineering findings
+
+**Six configurations produced the same C# overflow bug.** A benchmark task asked for a health update that handles every 32-bit integer input. All six configurations that completed the task subtracted damage from health using 32-bit arithmetic before clamping the result.
+
+For example, with zero health, a maximum of 100 and damage of `int.MinValue`, healing should leave the player at 100. The intermediate result is 2,147,483,648, one above `int.MaxValue`. Checked arithmetic throws. Unchecked arithmetic wraps to a negative value, which the clamp turns into zero. Widening an operand to `long` **before** subtraction avoids that overflow.
+
+The six configurations shared three sets of model weights. I reviewed the generated methods without executing them. This small trial gave me a concrete reason to pair agent review with deterministic boundary tests, especially when several agents agree.
 
 ## Verification
 
