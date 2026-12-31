@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Updated the engineering overview, distinguished the stable release from the preview and documented a C# overflow case from the local model trials.
+
 ## 0.5.0 preview 1 — 2026-12-31
 
 - Turned the cursor artwork upright and moved the click point to the lower-left nib in every static and animated size. Slowed the 40-frame flame from 15 to 10 frames per second for a four-second loop.
